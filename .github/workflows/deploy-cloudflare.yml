@@ -116,19 +116,11 @@ jobs:
           EOF
           fi
 
-          sed -i "s|\${NAME}|${NAME}|g" "$CONFIG_FILE"
-          sed -i "s|\${CUSTOM_DOMAIN}|${CUSTOM_DOMAIN}|g" "$CONFIG_FILE"
-          sed -i "s|\"\${DOMAIN}\"|${DOMAIN}|g" "$CONFIG_FILE"
-          sed -i "s|\${ADMIN}|${ADMIN}|g" "$CONFIG_FILE"
-          sed -i "s|\${PASSWORD}|${PASSWORD}|g" "$CONFIG_FILE"
-          sed -i "s|\${JWT_SECRET}|${JWT_SECRET}|g" "$CONFIG_FILE"
-          sed -i "s|\${R2_BUCKET_NAME}|${R2_BUCKET_NAME}|g" "$CONFIG_FILE"
-          sed -i "s|\${PROJECT_LINK}|${PROJECT_LINK}|g" "$CONFIG_FILE"
-          sed -i "s|\${ANALYSIS_CACHE}|${ANALYSIS_CACHE}|g" "$CONFIG_FILE"
-          sed -i "s|\${AI_MODEL}|${AI_MODEL}|g" "$CONFIG_FILE"
-          sed -i "s|\${LINUXDO_CLIENT_ID}|${LINUXDO_CLIENT_ID}|g" "$CONFIG_FILE"
-          sed -i "s|\${LINUXDO_CLIENT_SECRET}|${LINUXDO_CLIENT_SECRET}|g" "$CONFIG_FILE"
-          sed -i "s|\${LINUXDO_CALLBACK_URL}|${LINUXDO_CALLBACK_URL}|g" "$CONFIG_FILE"
+          # Prefer a Python string replace over sed so secret values may contain
+          # "|", "&", newlines, or other characters without breaking templating.
+          # DOMAIN is special: wrangler-action.toml has domain = "${DOMAIN}" and
+          # the JSON array value must replace the quoted placeholder entirely.
+          python3 "${{ github.workspace }}/.github/scripts/template-wrangler-action.py" "$CONFIG_FILE"
           
           echo "✅ Environment setup completed."
 
@@ -139,7 +131,7 @@ jobs:
           CONFIG_FILE="wrangler-action.toml"
           
           if [ -n "$KV_NAMESPACE_ID" ]; then
-            sed -i "s|\${KV_NAMESPACE_ID}|${KV_NAMESPACE_ID}|g" "$CONFIG_FILE"
+            python3 "${{ github.workspace }}/.github/scripts/template-wrangler-action.py" "$CONFIG_FILE"
             echo "✅ Using the database from environment variables."
             exit 0
           fi
@@ -167,7 +159,7 @@ jobs:
             KV_ID=$(echo "$KV_LIST" | jq -r ".[] | select(.title == \"$NAME\") | .id")
           fi
           
-          sed -i "s|\${KV_NAMESPACE_ID}|$KV_ID|g" "$CONFIG_FILE"
+          KV_NAMESPACE_ID="$KV_ID" python3 "${{ github.workspace }}/.github/scripts/template-wrangler-action.py" "$CONFIG_FILE"
           echo "✅ Setup completed."
 
       - name: 🐬 Set up D1 database
@@ -177,7 +169,7 @@ jobs:
           CONFIG_FILE="wrangler-action.toml"
           
           if [ -n "$D1_DATABASE_ID" ]; then
-            sed -i "s|\${D1_DATABASE_ID}|${D1_DATABASE_ID}|g" "$CONFIG_FILE"
+            python3 "${{ github.workspace }}/.github/scripts/template-wrangler-action.py" "$CONFIG_FILE"
             echo "✅ Using the database from environment variables."
             exit 0
           fi
@@ -205,7 +197,7 @@ jobs:
             D1_ID=$(echo "$DB_LIST" | jq -r ".[] | select(.name == \"$NAME\") | .uuid")
           fi
           
-          sed -i "s|\${D1_DATABASE_ID}|$D1_ID|g" "$CONFIG_FILE"
+          D1_DATABASE_ID="$D1_ID" python3 "${{ github.workspace }}/.github/scripts/template-wrangler-action.py" "$CONFIG_FILE"
           echo "✅ Setup completed."
 
       - name: 🚀 Start deployment
